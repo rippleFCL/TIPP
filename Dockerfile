@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #   docker build -t tipp .
-#   docker run --rm -v "$PWD/config:/config:ro" tipp
+#   docker run --rm -v "$PWD/config:/config:ro" tipp     # configs are mounted, not baked in
 #
 # Or with Docker Compose: see compose.yaml.
 
@@ -21,7 +21,6 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 FROM python:${PYTHON}-slim
 RUN useradd --system --uid 10001 --no-create-home tipp
 COPY --from=build /app/.venv /app/.venv
-COPY config/pipeline.yaml /config/pipeline.yaml
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1
 USER tipp
 ENTRYPOINT ["tipp"]
