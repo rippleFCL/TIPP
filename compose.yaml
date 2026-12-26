@@ -21,10 +21,10 @@ services:
 
   # The control UI (web/public), served by nginx; /api/ is proxied to tipp's control API.
   web:
-    image: nginx:alpine
+    build: web
+    image: tipp-web
     volumes:
-      - ./web/public:/usr/share/nginx/html:ro
-      - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./web/public:/usr/share/nginx/html:ro   # edits show up without a rebuild
     ports:
       - "8000:80"
     depends_on:

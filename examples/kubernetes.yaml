@@ -1,0 +1,179 @@
+# Example: tipp and its control UI on Kubernetes, from the images on GitHub's registry.
+#
+#   kubectl apply -f examples/kubernetes.yaml
+#   kubectl -n tipp port-forward svc/tipp-web 8000:80     # then open http://localhost:8000
+#
+# Before applying:
+#   - put your pipeline config in the tipp-config ConfigMap below (it's the same YAML
+#     as config/*.yaml; at least set the WLED host)
+#   - if the images are private, add an imagePullSecret, or make the packages public
+#
+# The config is read once at start. After editing it:
+#   kubectl apply -f examples/kubernetes.yaml && kubectl -n tipp rollout restart deploy/tipp
+#
+# Settings changed on the UI's cards live in tipp's memory only: a restart resets
+# them to the ConfigMap's values.
+#
+# WLED is driven over UDP from inside the pod. Outbound UDP to your LAN works on most
+# clusters. If the strip stays dark, check your network policy, or set
+# hostNetwork: true on the tipp pod.
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tipp
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tipp-config
+  namespace: tipp
+data:
+  pipeline.yaml: |
+    # A rainbow on a WLED strip: set the LED count (rainbow.out width) and the WLED host.
+    system:
+      webserver:
+        host: 0.0.0.0          # every interface, so the Service can reach it. No auth: keep it in-cluster
+        port: 8080
+        plugins:
+          control: {}          # runtime settings and triggers, at /control
+          graph: {}            # topology and live stats, at /graph (the UI's Graph tab)
+          debug: {}            # live previews of debug blocks
+
+    pipelines:
+      - id: effects
+        blocks:
+          rainbow:
+            plugin: generators.rainbow
+            config:
+              output: rainbow.out
+            runtime_config:
+              speed: 0.25
+              spread: 1
+              brightness: 0.6
+        patchbay:
+          outputs:
+            rainbow.out: {width: 200, height: 1, fps: 30}
+
+      - id: leds
+        blocks:
+          strip:
+            plugin: outputs.wled
+            config:
+              input: strip.in
+            runtime_config:
+              host: wled.example.lan   # your WLED's address
+        patchbay:
+          inputs:
+            strip.in: {height: 1}
+
+    patchbay:
+      connections:
+        effects.rainbow.out: leds.strip.in
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tipp
+  namespace: tipp
+spec:
+  replicas: 1                  # one only: two would fight over the LEDs
+  strategy:
+    type: Recreate             # stop the old pod before starting the new, for the same reason
+  selector:
+    matchLabels: {app: tipp}
+  template:
+    metadata:
+      labels: {app: tipp}
+    spec:
+      # hostNetwork: true      # if UDP from the pod network can't reach WLED
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001       # the image's tipp user
+      containers:
+        - name: tipp
+          image: ghcr.io/ripplefcl/tipp:latest
+          args: ["run", "/config/pipeline.yaml"]
+          ports:
+            - {name: http, containerPort: 8080}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: config
+          configMap:
+            name: tipp-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tipp
+  namespace: tipp
+spec:
+  selector: {app: tipp}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tipp-web
+  namespace: tipp
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: tipp-web}
+  template:
+    metadata:
+      labels: {app: tipp-web}
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/ripplefcl/tipp-web:latest
+          env:
+            # nginx doesn't use DNS search domains: give the Service's full name
+            - {name: TIPP_UPSTREAM, value: tipp.tipp.svc.cluster.local:8080}
+          ports:
+            - {name: http, containerPort: 80}
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tipp-web
+  namespace: tipp
+spec:
+  selector: {app: tipp-web}
+  ports:
+    - {name: http, port: 80, targetPort: http}
+# ---
+# # Optional: reach the UI through your ingress controller. There's no auth: anyone who
+# # can reach it can change the lights, so keep it on your LAN.
+# apiVersion: networking.k8s.io/v1
+# kind: Ingress
+# metadata:
+#   name: tipp-web
+#   namespace: tipp
+# spec:
+#   rules:
+#     - host: lights.example.lan
+#       http:
+#         paths:
+#           - path: /
+#             pathType: Prefix
+#             backend:
+#               service: {name: tipp-web, port: {number: 80}}
