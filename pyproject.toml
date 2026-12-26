@@ -1,0 +1,61 @@
+[project]
+name = "tipp"
+version = "0.1.0"
+description = "Terrible Image Processing Pipeline"
+readme = "README.md"
+requires-python = ">=3.15"
+dependencies = [
+    "fastapi>=0.168.4",
+    "numpy>=2.5.5",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.5",
+    "uvicorn>=0.58.0",
+    "websockets>=15",
+]
+
+[project.scripts]
+tipp = "tipp:main"
+
+[project.entry-points."tipp.plugins"]
+"generators.bar" = "tipp.plugins.generators.bar:BarPlugin"
+"generators.canvas" = "tipp.plugins.generators.canvas:CanvasPlugin"
+"generators.flash" = "tipp.plugins.generators.flash:FlashPlugin"
+"generators.noise" = "tipp.plugins.generators.noise:NoisePlugin"
+"generators.noise3d" = "tipp.plugins.generators.noise3d:Noise3DPlugin"
+"generators.rainbow" = "tipp.plugins.generators.rainbow:RainbowPlugin"
+"generators.rainbow_spin" = "tipp.plugins.generators.rainbow_spin:RainbowSpinPlugin"
+"generators.red" = "tipp.plugins.generators.red:RedPlugin"
+"generators.test_pattern" = "tipp.plugins.generators.test_pattern:TestPatternPlugin"
+"generators.wave" = "tipp.plugins.generators.wave:WavePlugin"
+"maps.capture" = "tipp.plugins.maps.capture:CapturePlugin"
+"maps.mapper" = "tipp.plugins.maps.mapper:MapperPlugin"
+"mixers.buffer" = "tipp.plugins.mixers.buffer:BufferPlugin"
+"mixers.layers" = "tipp.plugins.mixers.layers:LayersPlugin"
+"mixers.switch" = "tipp.plugins.mixers.switch:SwitchPlugin"
+"outputs.debug" = "tipp.plugins.outputs.debug:DebugPlugin"
+"outputs.null" = "tipp.plugins.outputs.null:NullPlugin"
+"outputs.wled" = "tipp.plugins.outputs.wled:WledPlugin"
+
+[project.entry-points."tipp.system"]
+webserver = "tipp.plugins.system.webserver:WebserverPlugin"
+
+[project.entry-points."tipp.web"]
+control = "tipp.plugins.web.control:ControlPlugin"
+canvas = "tipp.plugins.web.canvas:CanvasWebPlugin"
+graph = "tipp.plugins.web.graph:GraphWebPlugin"
+debug = "tipp.plugins.web.debug:DebugWebPlugin"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.2",
+    "pytest>=9.2.0",
+    "ty>=1.5.0",
+    "types-pyyaml>=6.0.12.20261223",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

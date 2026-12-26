@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>tipp control</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>tipp <span>control</span></h1>
+    <nav class="tabs" aria-label="Views">
+      <a href="#graph" id="tab-graph">Graph</a>
+      <a href="#blocks" id="tab-blocks">Blocks</a>
+    </nav>
+    <div class="status" id="status" role="status">connecting…</div>
+    <button id="refresh" type="button">Refresh</button>
+  </header>
+  <main id="graph-view" hidden></main>
+  <main id="pipelines" aria-live="polite" hidden></main>
+  <footer>
+    Changes apply immediately and last until tipp restarts. <a href="/api/docs">API docs</a>
+  </footer>
+  <script src="app.js"></script>
+  <script src="graph.js"></script>
+</body>
+</html>
