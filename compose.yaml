@@ -1,0 +1,32 @@
+# Run tipp with config/wled.yaml, plus the control UI at http://localhost:8000:
+#
+#   docker compose up --build        # Ctrl-C to stop
+#   docker compose up -d --build     # in the background
+#   docker compose down
+#
+# Sending UDP to the LAN works from Docker's default network, so no host
+# networking is needed. To run a different config, change CONFIG
+# (a file in ./config), e.g. CONFIG=pipeline.yaml.
+
+services:
+  tipp:
+    build: .
+    image: tipp
+    command: ["run", "/config/${CONFIG:-canvas.yaml}"]
+    volumes:
+      - ./config:/config:ro
+    ports:
+      - "8080:8080"        # tipp's webserver (system: webserver in the config)
+    restart: unless-stopped
+
+  # The control UI (web/public), served by nginx; /api/ is proxied to tipp's control API.
+  web:
+    image: nginx:alpine
+    volumes:
+      - ./web/public:/usr/share/nginx/html:ro
+      - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8000:80"
+    depends_on:
+      - tipp
+    restart: unless-stopped
